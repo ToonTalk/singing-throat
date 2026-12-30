@@ -98,16 +98,24 @@ function parse(text) {
 }
 
 // Tunes, a phrase per line of words: [semitones above the key note, beats]. All but the first,
-// written for this page, are old enough to be in the public domain.
+// written for this page, are old enough to be in the public domain. The words were all written for
+// this page, a syllable to a note.
 const T = s => s.split('/').map(p => p.trim().split(/\s+/).map(q => { const [d, b] = q.split(':'); return [+d, +(b || 1)]; }));
 const TUNES = {
-  air: { title: 'Air, written for this page', bpm: 138, notes: T('0 4:2 5 7:2 4 5:2 2 4:2 / 4 5:2 7 9:2 7 5:2 4 2:2 / 4 7:2 9 12:2 11 9:2 7 9:2 / 7 9:2 5 7:2 4 2:2 -1 0:3') },
-  twinkle: { title: 'Twinkle, Twinkle, Little Star', bpm: 104, notes: T('0 0 7 7 9 9 7:2 / 5 5 4 4 2 2 0:2 / 7 7 5 5 4 4 2:2 / 7 7 5 5 4 4 2:2 / 0 0 7 7 9 9 7:2 / 5 5 4 4 2 2 0:2') },
-  joy: { title: 'Ode to Joy', bpm: 116, notes: T('4 4 5 7 7 5 4 2 / 0 0 2 4 4:1.5 2:.5 2:2 / 4 4 5 7 7 5 4 2 / 0 0 2 4 2:1.5 0:.5 0:2') },
-  jacques: { title: 'Frère Jacques', bpm: 112, notes: T('0 2 4 0 0 2 4 0 / 4 5 7:2 4 5 7:2 / 7:.5 9:.5 7:.5 5:.5 4 0 7:.5 9:.5 7:.5 5:.5 4 0 / 0 -5 0:2 0 -5 0:2') },
-  daisy: { title: 'Daisy Bell', bpm: 152, notes: T('7:3 4:3 0:3 -5:3 / -3 -1 0 -3:2 0 -5:5 / 2:3 7:3 4:3 0:3 / -3 -1 0 2:2 4 2:5') },
-  scale: { title: 'Up and down a scale', bpm: 108, notes: T('0 2 4 5 7 9 11 12:2 / 12 11 9 7 5 4 2 0:2') },
-  chant: { title: 'One note', bpm: 120, notes: T('0 0 0 0 0 0 0 0:2') },
+  air: { title: 'Air, written for this page', bpm: 138, notes: T('0 4:2 5 7:2 4 5:2 2 4:2 / 4 5:2 7 9:2 7 5:2 4 2:2 / 4 7:2 9 12:2 11 9:2 7 9:2 / 7 9:2 5 7:2 4 2:2 -1 0:3'),
+    words: 'I have no heart, I have no home,\nI am a draft of moving air.\nOpen my throat and I will sing,\nClose it again and nothing\u2019s there.' },
+  twinkle: { title: 'Twinkle, Twinkle, Little Star', bpm: 104, notes: T('0 0 7 7 9 9 7:2 / 5 5 4 4 2 2 0:2 / 7 7 5 5 4 4 2:2 / 7 7 5 5 4 4 2:2 / 0 0 7 7 9 9 7:2 / 5 5 4 4 2 2 0:2'),
+    words: 'Little folds that open wide,\nlet the moving air inside.\nLow notes slow and high notes fast,\nall the little puffs go past.\nLittle folds that open wide,\nsing the song you keep inside.' },
+  joy: { title: 'Ode to Joy', bpm: 116, notes: T('4 4 5 7 7 5 4 2 / 0 0 2 4 4:1.5 2:.5 2:2 / 4 4 5 7 7 5 4 2 / 0 0 2 4 2:1.5 0:.5 0:2'),
+    words: 'Sing a song with no one in it,\nonly air and pipes and springs.\nStart it up and in a minute\nhear how well the model sings.' },
+  jacques: { title: 'Frère Jacques', bpm: 112, notes: T('0 2 4 0 0 2 4 0 / 4 5 7:2 4 5 7:2 / 7:.5 9:.5 7:.5 5:.5 4 0 7:.5 9:.5 7:.5 5:.5 4 0 / 0 -5 0:2 0 -5 0:2'),
+    words: 'Open wider, open wider,\ntongue down low, tongue down low.\nNow a little louder, now a little louder,\nhear it go, hear it go.' },
+  daisy: { title: 'Daisy Bell', bpm: 152, notes: T('7:3 4:3 0:3 -5:3 / -3 -1 0 -3:2 0 -5:5 / 2:3 7:3 4:3 0:3 / -3 -1 0 2:2 4 2:5'),
+    words: 'Silent, silent,\ntill the air starts blowing.\nLouder, louder,\nnow you\u2019ve got me going.' },
+  scale: { title: 'Up and down a scale', bpm: 108, notes: T('0 2 4 5 7 9 11 12:2 / 12 11 9 7 5 4 2 0:2'),
+    words: 'One step up and then another,\ndown we come to meet each other.' },
+  chant: { title: 'One note', bpm: 120, notes: T('0 0 0 0 0 0 0 0:2'),
+    words: 'I will stay on one note only,\nthough it makes me sound quite lonely.' },
 };
 // Give each syllable a note. A line with extra syllables splits the longest notes in two; a short
 // line joins neighbouring notes. Either way the line keeps its phrase's length, though no note lasts

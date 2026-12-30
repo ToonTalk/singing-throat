@@ -26,6 +26,7 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var
 textarea{display:block;width:100%;height:138px;margin-top:4px;resize:vertical;font:17px/1.5 Figtree,system-ui,sans-serif;color:inherit;background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:10px 12px}
 textarea:focus-visible,select:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .set{display:flex;flex-direction:column;gap:8px}.set select{width:100%;border-radius:12px;margin-top:4px;background:var(--panel)}
+#which{min-height:44px;margin-top:8px}   /* kept open, so nothing below moves when a button appears */
 #sing{background:var(--ink);color:var(--bg);border-color:var(--ink);padding-inline:30px}
 #roll{position:relative;height:216px;margin-top:14px;overflow-x:auto;overflow-y:hidden;border-radius:12px;background:var(--bg);scrollbar-width:thin}
 #roll>div{position:relative;height:200px}
@@ -74,7 +75,8 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--ink);vertical-ali
 </header>
 <section class="words" aria-label="Sing your own words">
   <div class="write">
-    <label for="text">Words to sing<textarea id="text" spellcheck="true" maxlength="3000"></textarea></label>
+    <div><label for="text">Words to sing<textarea id="text" spellcheck="true" maxlength="3000"></textarea></label>
+      <div class="row" id="which"><button id="own" hidden>Original words</button><button id="mine" hidden>Use my words</button></div></div>
     <div class="set">
       <label for="tune">Tune<select id="tune"></select></label>
       <label for="speed">Speed<input type="range" id="speed" min="50" max="220" step="1"></label>
@@ -83,7 +85,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--ink);vertical-ali
   </div>
   <p class="hint" id="told" role="status">Loading the pronunciation dictionary.</p>
   <div id="roll" role="group" aria-label="Notes, one for each syllable"><div></div></div>
-  <p class="hint">Drag a syllable up or down to change its note, or drag its right edge to make it longer. Tap one, then a piano key, to set its note. Each line of words takes one phrase of the tune, and a ~ on its own holds the syllable before it over one more note.</p>
+  <p class="hint">Drag a syllable up or down to change its note, or drag its right edge to make it longer. Tap one, then a piano key, to set its note. Each line of words takes one phrase of the tune, and a ~ on its own holds the syllable before it over one more note. Each tune has its own words and keeps the changes you make to them.</p>
 </section>
 <p id="line" aria-hidden="true"></p>
 <div class="stage">
@@ -126,8 +128,8 @@ const SAID = { r: 'r', T: 'th', S: 'sh', Z: 'zh', C: 'ch', J: 'j', N: 'ng', i: '
 const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'], noteName = m => NAMES[m % 12] + (Math.floor(m / 12) - 1);
 const DIALS = [['effort', 'Lung pressure', 'soft to loud', .5, 0, 1], ['breath', 'Breathiness', 'folds held apart', .12, 0, 1], ['ring', 'Ring', 'narrow the larynx', .4, 0, 1],
   ['vibrato', 'Vibrato', 'pitch wobble', .5, 0, 1.5], ['nasal', 'Nose', 'soft palate opening', 0, 0, .9], ['length', 'Throat length', 'child to giant', 1, .72, 1.3], ['volume', 'Volume', 'speaker level', .7, 0, 1]];
-const K = Words, SAMPLE = 'I have no heart, I have no home,\nI am a draft of moving air.\nOpen my throat and I will sing,\nClose it again and nothing\u2019s there.';
-const state = { voice: 'tenor', vowel: 'a', shape: Array.from(V.SHAPES.a), dot: null, hold: true, room: true, words: { text: SAMPLE, tune: 'air', bpm: K.TUNES.air.bpm, edits: {} }, dials: Object.fromEntries(DIALS.map(d => [d[0], d[3]])) };
+const K = Words, fresh = k => ({ tune: k, text: K.TUNES[k].words, bpm: K.TUNES[k].bpm, edits: {} });
+const state = { voice: 'tenor', vowel: 'a', shape: Array.from(V.SHAPES.a), dot: null, hold: true, room: true, words: { ...fresh('air'), kept: {} }, dials: Object.fromEntries(DIALS.map(d => [d[0], d[3]])) };
 let live = { shape: state.shape, press: null, wave: null, velum: 0, hz: 0, voiced: false }, sounding = null, song = null, asked = 0, ctx, out, wet, scope, post, booting;
 
 // ---------- sound ----------
@@ -222,7 +224,8 @@ addEventListener('keyup', e => { const i = PC.indexOf(e.key.toLowerCase()), base
 
 // ---------- your own words ----------
 // Notes are stored as steps from the key note, so another voice sings the same tune in its own range.
-let syls = [], notes = [], picked = -1, lit = -1, ready = false, base = {}, row = -1;
+// Each tune has its own words: state.words is the tune in front of you, and its kept holds the others.
+let syls = [], notes = [], picked = -1, lit = -1, ready = false, base = {}, row = -1, mine = '';
 const root = () => V.VOICES[state.voice].home - 3, box = $('roll').firstElementChild, PX = 46;
 const midiOf = i => Math.max(V.VOICES[state.voice].low, Math.min(V.VOICES[state.voice].high, root() + notes[i].d));
 $('tune').innerHTML = Object.entries(K.TUNES).map(([k, t]) => `<option value="${k}">${t.title}</option>`).join('');
@@ -235,7 +238,7 @@ function readWords() {
   syls = p.syllables; notes = K.setToTune(syls, state.words.tune); for (const [k, v] of Object.entries(state.words.edits)) if (notes[k]) Object.assign(notes[k], v);
   picked = -1; lit = -1; row = -1;
   $('told').textContent = !syls.length ? 'Type some words to sing.' : !ready ? 'Loading the pronunciation dictionary.' : p.unknown.length ? `Not in the dictionary, so guessed from the spelling: ${p.unknown.slice(0, 8).join(', ')}. If one sounds wrong, spell it the way it sounds.` : `${syls.length} ${syls.length === 1 ? 'syllable' : 'syllables'}, all found in the pronunciation dictionary.`;
-  $('sing').disabled = !syls.length; buildRoll(); showLine(syls.length ? syls[0].row : -1);
+  $('sing').disabled = !syls.length; $('own').hidden = state.words.text === K.TUNES[state.words.tune].words; $('mine').hidden = !mine || mine === state.words.text; buildRoll(); showLine(syls.length ? syls[0].row : -1);
 }
 function placeAll() {
   let lo = 99, hi = -99, x = 6; notes.forEach((n, i) => { const m = midiOf(i); lo = Math.min(lo, m); hi = Math.max(hi, m); }); const mid = (lo + hi) / 2, half = Math.max(9, (hi - lo) / 2 + 3), step = 170 / (2 * half);
@@ -278,8 +281,12 @@ async function singWords() {
   post({ type: 'sing', voice: state.voice, bpm: state.words.bpm, notes: syls.map((s, i) => ({ ...s, midi: midiOf(i), beats: notes[i].beats, syl: i })) }); paintSongs();
 }
 $('sing').onclick = singWords;
-$('text').oninput = e => { state.words.text = e.target.value; if (song === 'words') silence(); readWords(); keep(); };
-$('tune').onchange = e => { if (song === 'words') silence(); Object.assign(state.words, { tune: e.target.value, bpm: K.TUNES[e.target.value].bpm, edits: {} }); $('speed').value = state.words.bpm; readWords(); keep(); };
+const setText = t => { state.words.text = t; if (song === 'words') silence(); readWords(); keep(); };
+$('text').oninput = e => setText(e.target.value);
+$('own').onclick = () => { mine = state.words.text; setText($('text').value = K.TUNES[state.words.tune].words); };
+$('mine').onclick = () => setText($('text').value = mine);
+$('tune').onchange = e => { if (song === 'words') silence(); const { kept, ...now } = state.words, k = e.target.value; if (now.text.trim() && now.text !== K.TUNES[now.tune].words) mine = now.text;
+  kept[now.tune] = now; state.words = { ...fresh(k), ...kept[k], kept }; syls = []; $('text').value = state.words.text; $('speed').value = state.words.bpm; readWords(); keep(); };
 $('speed').oninput = e => { state.words.bpm = +e.target.value; keep(); }; $('speed').onchange = () => { if (song === 'words') { silence(); singWords(); } };
 $('reset').onclick = () => { if (song === 'words') silence(); state.words.edits = {}; readWords(); keep(); };
 const dictionary = fetch('words.txt').then(r => { if (!r.ok) throw 0; return r.text(); }).then(t => { K.load(t); ready = true; readWords(); }).catch(() => { ready = true; readWords(); $('told').textContent = 'The pronunciation dictionary did not load, so every word is guessed from its spelling.'; });
@@ -367,6 +374,7 @@ const keyRO = new ResizeObserver(() => buildKeys()); keyRO.observe($('keys'));
 // Settings survive a new version of the page.
 function start(d) {
   if (d && d.dials) { Object.assign(state, d); for (const [k] of DIALS) $('d-' + k).value = state.dials[k]; $('hold').checked = state.hold; $('room').checked = state.room; live = { ...live, shape: state.shape }; if (state.dot) setDot(...state.dot); else $('dot').hidden = true; } else { choose('a'); try { const w = JSON.parse(localStorage.getItem('singing-throat-words')); if (w && typeof w.text === 'string' && K.TUNES[w.tune]) Object.assign(state.words, w); } catch (e) {} }
+  if (!state.words.kept) state.words.kept = {};
   $('text').value = state.words.text; $('tune').value = state.words.tune; $('speed').value = state.words.bpm; readWords();
   paintVoices(); buildKeys(); paintSongs(); requestAnimationFrame(frame);
 }

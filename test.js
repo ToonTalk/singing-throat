@@ -100,7 +100,9 @@ if (part === 'words') {
   }
   ok(!wrong, `${notes} random notes: ${wrong} wrong ${first}; the shortest vowel keeps ${(short * 100).toFixed(0)}% of its note`);
   console.log('\n6. The sample verse, sung by each voice');
-  const text = 'I have no heart, I have no home,\nI am a draft of moving air.\nOpen my throat and I will sing,\nClose it again and nothing’s there.', p = W.parse(text).syllables, n = W.setToTune(p, 'air');
+  for (const [k, t] of Object.entries(W.TUNES)) { const q = W.parse(t.words), miss = t.words.split('\n').filter((_, r) => q.syllables.filter(s => s.row === r).length !== t.notes[r % t.notes.length].length);
+    ok(!q.unknown.length && !miss.length, `${t.title}: its own words fit it, a syllable to a note`); }
+  const text = W.TUNES.air.words, p = W.parse(text).syllables, n = W.setToTune(p, 'air');
   for (const type in V.VOICES) {
     const v = new V.Voice(SR, type); Object.assign(v, { vibrato: 0, effort: .9, breath: .04, zip: .03, ring: .7 }); const list = p.map((q, i) => ({ ...q, midi: V.VOICES[type].home - 3 + n[i].d, beats: n[i].beats })), x = new Float32Array(SR * 23);
     v.play(V.compile(list, 138)); v.render(x, x.length); let t = .45; const off = [], bad = [];
