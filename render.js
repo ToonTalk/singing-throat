@@ -18,7 +18,7 @@ console.log(`${S.title}: ${(n / SR).toFixed(1)} s, rendered in ${took.toFixed(1)
 // Each part on its own, so notes can be measured: median pitch over the steady vowel with vibrato off.
 for (const [type, notes, o] of S.parts) {
   const v = new V.Voice(SR, type); v.vibrato = 0; v.play(V.compile(notes, S.bpm, o.transpose || 0)); const x = new Float32Array(n); v.render(x, n);
-  let t = .35, worst = 0, where = '', all = []; const off = [];
+  let t = .45, worst = 0, where = '', all = []; const off = [];
   for (const [m, b, text] of notes) {
     const d = b * 60 / S.bpm; if (m) {
       const hz = V.midiHz(m + (o.transpose || 0)), c = [];

@@ -20,7 +20,7 @@ module.exports = { pitch, cents, sing };
 if (require.main !== module) return;
 
 // With no argument, run every part at once in its own process. "node test.js bass" runs one part.
-const PARTS = ['tube', ...Object.keys(V.VOICES), 'cost'], part = process.argv[2];
+const PARTS = ['tube', ...Object.keys(V.VOICES), 'words', 'cost'], part = process.argv[2];
 if (!part) {
   const { execFile } = require('child_process'); let left = PARTS.length, failed = 0; const said = {};
   for (const p of PARTS) execFile(process.execPath, [__filename, p], (e, out) => {
@@ -76,4 +76,36 @@ if (V.VOICES[part]) {
   }
 }
 if (part === 'cost') { console.log('\n4. Cost'); const t = process.hrtime.bigint(); sing('tenor', 57, 'a', 5); const s = Number(process.hrtime.bigint() - t) / 1e9; ok(s < 1.2, `5 s of one voice took ${s.toFixed(2)} s`); }
+if (part === 'words') {
+  const W = require('./words.js'), size = W.load(require('fs').readFileSync(require('path').join(__dirname, 'words.txt'), 'utf8')), say = t => W.parse(t).syllables.map(q => q.show).join('.');
+  console.log('\n5. Words to syllables to notes');
+  ok(size > 120000, `${size} words in the dictionary`);
+  const T = { 'singing': 'sin.ging', 'nothing’s': 'no.thing’s', 'Glo-ri-a ~ ~': 'Glo.ri.a.~.~', 'beautiful water': 'beau.ti.ful.wa.ter', 'I’m 4': 'I’m.4', 'zorbly': 'zor.bly', '': '' };
+  for (const [t, want] of Object.entries(T)) ok(say(t) === want, `"${t}" becomes ${say(t) || 'nothing'}`);
+  ok(W.parse('singing zorbly').unknown.join() === 'zorbly', 'only the invented word is reported as a guess');
+  // Random lines, every tune, slow and fast: each vowel must arrive with the voice on, the mouth
+  // open and the right pitch, and nothing may be silent that should sound.
+  const words = require('fs').readFileSync(require('path').join(__dirname, 'words.txt'), 'utf8').split('\n').map(l => l.split(' ')[0]).filter(Boolean); let seed = 7; const rnd = n => (seed = seed * 48271 % 2147483647) % n;
+  let notes = 0, wrong = 0, first = '', short = 1;
+  for (let k = 0; k < 700; k++) {
+    const text = Array.from({ length: 1 + rnd(4) }, () => Array.from({ length: 1 + rnd(9) }, () => rnd(9) ? words[rnd(words.length)] : '~').join(rnd(5) ? ' ' : ', ')).join('\n'), tunes = Object.keys(W.TUNES), tune = tunes[k % tunes.length], bpm = [50, 110, 220][k % 3];
+    const p = W.parse(text).syllables, n = W.setToTune(p, tune), list = p.map((q, i) => ({ ...q, midi: 55 + n[i].d, beats: n[i].beats, syl: i })), ev = V.compile(list, bpm); let t = .45, e = 0; const st = { on: false };
+    const fail = why => { wrong++; first = first || `${why} at ${bpm} bpm in "${text.replace(/\n/g, ' / ')}"`; };
+    if (n.length !== p.length) fail('note count'); if (ev.some((q, i) => !isFinite(q.t) || q.t < 0 || i && q.t < ev[i - 1].t)) fail('event order');
+    list.forEach((q, i) => {
+      const d = q.beats * 60 / bpm; while (e < ev.length && ev[e].t <= t + 1e-9) Object.assign(st, ev[e++]); notes++;
+      if (!st.on) fail(`"${q.show}" silent`); if (st.cons) fail(`"${q.show}" mouth shut`); if (Math.abs(st.hz / V.midiHz(q.midi) - 1) > 1e-9) fail(`"${q.show}" pitch`);
+      let j = e; while (j < ev.length && !ev[j].cons && ev[j].on !== false) j++; const open = ((ev[j] ? ev[j].t : t + d) - t) / d; short = Math.min(short, open); if (open < .3) fail(`"${q.show}" vowel only ${(open * 100).toFixed(0)}% of its note`); t += d;
+    });
+  }
+  ok(!wrong, `${notes} random notes: ${wrong} wrong ${first}; the shortest vowel keeps ${(short * 100).toFixed(0)}% of its note`);
+  console.log('\n6. The sample verse, sung by each voice');
+  const text = 'I have no heart, I have no home,\nI am a draft of moving air.\nOpen my throat and I will sing,\nClose it again and nothing’s there.', p = W.parse(text).syllables, n = W.setToTune(p, 'air');
+  for (const type in V.VOICES) {
+    const v = new V.Voice(SR, type); Object.assign(v, { vibrato: 0, effort: .9, breath: .04, zip: .03, ring: .7 }); const list = p.map((q, i) => ({ ...q, midi: V.VOICES[type].home - 3 + n[i].d, beats: n[i].beats })), x = new Float32Array(SR * 23);
+    v.play(V.compile(list, 138)); v.render(x, x.length); let t = .45; const off = [], bad = [];
+    for (const q of list) { const d = q.beats * 60 / 138, hz = V.midiHz(q.midi), c = []; for (let s = t + d * .3; s < t + d * .6; s += .011) { const r = pitch(x.subarray(s * SR | 0, (s * SR | 0) + 2400), SR, hz * .55, hz * 1.9); if (r.clear > .6) c.push(cents(r.hz, hz)); } c.sort((a, b) => a - b); const m = c.length ? c[c.length >> 1] : NaN; off.push(Math.abs(m)); if (!(Math.abs(m) < 50)) bad.push(q.show + ' ' + m.toFixed(0)); t += d; }
+    off.sort((a, b) => a - b); ok(!bad.length, `${type}: all ${list.length} syllables sound, median ${off[off.length >> 1].toFixed(1)} cents off, worst ${off[off.length - 1].toFixed(0)} ${bad.join(', ')}`);
+  }
+}
 process.exitCode = bad ? 1 : 0;
