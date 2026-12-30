@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Singing throat</title>
+<meta name="claude:search" content="A playable singing-voice synthesizer built as a physical model of the vocal folds, throat, mouth and nose. Press a song, play the piano keys, pick vowels on a pad or drag the tongue in a coral anatomical cross-section of a head to change the sound. Also known as articulatory synthesis or a Kelly-Lochbaum vocal tract, in the spirit of Pink Trombone.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Figtree:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f9b9a8,#2b0711);--ink:light-dark(#3b0716,#ffdcd2);--skin:light-dark(#e2503f,#a92f31);--flesh:light-dark(#b92c33,#7a1a26);--tongue:light-dark(#ff8f7c,#e0695c);--air:light-dark(#3b0716,#14020a);--glow:#7fe6ff;--panel:light-dark(#ffd6ca,#410f1c);--line:light-dark(#3b071640,#ffdcd238);--white:light-dark(#fff6f1,#ffe9e2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+main,.wide{max-width:1240px;margin:auto;padding:0 max(16px,3vw)}
+h1,h2{font-family:"Abril Fatface",Georgia,serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:16px;margin:0 0 6px}
+p{margin:0;max-width:68ch}
+header{display:flex;flex-wrap:wrap;gap:10px 32px;align-items:end;justify-content:space-between;padding-block:22px 12px}
+header p{margin-top:6px;max-width:54ch}
+button,select{font:600 16px/1.2 Figtree,system-ui,sans-serif;color:inherit;background:none;border:2px solid currentColor;border-radius:999px;min-height:44px;padding:8px 18px;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible,canvas:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.stage{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:stretch}
+#head{display:block;width:100%;height:clamp(340px,46vw,540px);touch-action:none;cursor:grab}
+.side{display:flex;flex-direction:column;gap:14px}
+#pad{position:relative;flex:1;min-height:250px;background:var(--panel);border-radius:18px;touch-action:none;cursor:crosshair}
+#pad button{position:absolute;transform:translate(-50%,-50%);border:0;min-height:36px;padding:6px 9px;border-radius:12px}
+#dot{position:absolute;width:52px;height:52px;margin:-26px;border-radius:50%;border:4px solid var(--skin);pointer-events:none}
+.pair{display:grid;grid-template-columns:116px 1fr;gap:14px;align-items:center}
+#cons{flex-wrap:nowrap;gap:6px}#cons button{flex:1 1 0;max-width:48px;padding:8px 0;border-radius:14px}
+#folds{width:116px;height:116px;display:block}
+.read{font-size:15px;line-height:1.45}.read b{font:400 30px/1.1 "Abril Fatface",Georgia,serif;display:block;font-variant-numeric:tabular-nums}
+#keys{position:relative;height:132px;margin-top:14px;touch-action:none;user-select:none;-webkit-user-select:none}
+#keys i{position:absolute;top:0;border:2px solid var(--air);border-radius:0 0 9px 9px;cursor:pointer;background:#fff6f1}
+#keys i.b{background:#3b0716;z-index:1}#keys i.on{background:var(--glow)}
+#keys span{position:absolute;bottom:6px;left:0;right:0;text-align:center;font:600 13px Figtree,sans-serif;color:#3b0716}
+.dials{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:6px 24px;margin-top:18px}
+label{font-weight:600;display:block}label small{font-weight:400;font-size:14px;display:block}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--ink);cursor:pointer}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--ink);vertical-align:-5px;margin:0 6px 0 0}
+#spec{display:block;width:100%;height:260px;margin-top:12px}
+.deep{background:var(--air);color:#ffdcd2;margin-top:40px;padding-block:44px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:22px 34px;margin-top:22px}
+.steps h3{font-size:18px;color:var(--glow)}
+.end{padding-block:44px 56px}
+.check{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:22px 34px;margin:20px 0 26px}
+.check b{font:400 40px/1.05 "Abril Fatface",Georgia,serif;display:block}
+#note{min-height:1.5em;font-weight:600}
+@media(max-width:820px){.stage{grid-template-columns:minmax(0,1fr)}#head{height:clamp(320px,78vw,470px)}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><h1>Singing throat</h1><p>Every sound is computed from air pushed past two vocal folds and along a tube shaped like a throat. Play a song, or hold a key and drag the tongue.</p></div>
+  <div class="row" id="songs"></div>
+</header>
+<div class="stage">
+  <canvas id="head" tabindex="0" aria-label="Cross-section of a head. Drag the tongue to reshape the throat and mouth."></canvas>
+  <div class="side">
+    <div class="row" id="voices" role="group" aria-label="Voice"></div>
+    <div id="pad" aria-label="Vowels. Tap a word or drag between them."><div id="dot"></div></div>
+    <div class="row" id="cons" role="group" aria-label="Consonants, hold to close the mouth"></div>
+    <div class="pair"><canvas id="folds" aria-label="Vocal folds from above, in slow motion"></canvas><div class="read"><b id="hz">Silent</b><span id="air">Vocal folds from above, in slow motion</span></div></div>
+  </div>
+</div>
+<div id="keys" aria-label="Piano keys"></div>
+<div class="row" style="margin-top:12px"><label><input type="checkbox" id="hold" checked>Hold notes</label><label style="margin-left:14px"><input type="checkbox" id="room" checked>Room echo</label><span id="note" role="status"></span></div>
+<div class="dials" id="dials"></div>
+<section style="margin-top:34px"><h2>What the tube does to the sound</h2>
+<p style="margin-top:8px">The line is how strongly the throat you see above passes each frequency. The bars are the sound coming out now. Move the tongue and the peaks move; that is what makes one vowel differ from another.</p>
+<canvas id="spec" role="img" aria-label="Throat response curve with the live sound spectrum"></canvas></section>
+</main>
+<section class="deep"><div class="wide"><h2>How it sings</h2><div class="steps">
+<div><h3>Folds</h3><p>Each vocal fold is two masses on springs. Lung pressure forces them apart, the airflow and springs pull them shut, and they keep going by themselves. Tighter springs give a higher note.</p></div>
+<div><h3>Throat and mouth</h3><p>About 40 short pipe sections, each 4 mm long. Where neighbouring sections differ in width, part of the sound wave bounces back. The echoes add up to a vowel.</p></div>
+<div><h3>Nose</h3><p>A second tube joins behind the soft palate. Opening it while the lips or tongue block the mouth makes an m or an n.</p></div>
+<div><h3>The singer</h3><p>The model listens to its own pitch and trims the fold tension, as singers do. On high notes it opens the jaw to keep the first peak above the note, as sopranos do.</p></div>
+</div></div></section>
+<section class="end wide"><h2>How well it holds up</h2>
+<div class="check">
+<div><b>0.4%</b>largest error in a plain pipe's first three resonances, against the textbook formula</div>
+<div><b>9 cents</b>largest pitch error on steady notes, over the full range of all four voices and three vowels</div>
+<div><b>9 vowels</b>shaped so their resonances match the average male values Peterson and Barney measured in 1952. Their study left out the vowels of “say” and “so”, which use typical values</div>
+</div>
+<p>The weak spots: consonants are simple closures with added hiss, so words are only roughly understandable. The throat is a straight tube, which is accurate up to about 5 kHz. The starting throat outlines are approximations of published scans, and the soprano stops at high C because this tube cannot open far enough to go higher. The song is the opening of Daisy Bell (1892), which a Bell Labs computer sang in 1961 using the same kind of tube model. The room echo is an effect added afterwards.</p></section>
+<script src="voice.js"></script>
+<script>
+{
+const V = VoiceModel, $ = id => document.getElementById(id), M = V.M, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const WORDS = { i: 'see', I: 'sit', e: 'say', E: 'set', A: 'cat', V: 'cup', a: 'car', O: 'saw', o: 'so', U: 'book', u: 'too' };
+const SAID = { i: 'ee', I: 'ih', e: 'ay', E: 'eh', A: 'a', V: 'uh', '@': 'uh', a: 'ah', O: 'aw', o: 'oh', U: 'oo', u: 'oo', D: 'th', j: 'y' };
+const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'], noteName = m => NAMES[m % 12] + (Math.floor(m / 12) - 1);
+const DIALS = [['effort', 'Lung pressure', 'soft to loud', .5, 0, 1], ['breath', 'Breathiness', 'folds held apart', .12, 0, 1], ['ring', 'Ring', 'narrow the larynx', .4, 0, 1],
+  ['vibrato', 'Vibrato', 'pitch wobble', .5, 0, 1.5], ['nasal', 'Nose', 'soft palate opening', 0, 0, .9], ['length', 'Throat length', 'child to giant', 1, .72, 1.3], ['volume', 'Volume', 'speaker level', .7, 0, 1]];
+const state = { voice: 'tenor', vowel: 'a', shape: Array.from(V.SHAPES.a), dot: null, hold: true, room: true, dials: Object.fromEntries(DIALS.map(d => [d[0], d[3]])) };
+let live = { shape: state.shape, press: null, wave: null, velum: 0, hz: 0, voiced: false }, sounding = null, song = null, ctx, out, wet, scope, post, booting;
+
+// ---------- sound ----------
+async function boot() {
+  if (ctx) { if (ctx.state !== 'running') ctx.resume(); return; }
+  return booting = booting || (async () => {
+    ctx = new (window.AudioContext || webkitAudioContext)(); ctx.resume();
+    out = ctx.createGain(); wet = ctx.createGain(); scope = ctx.createAnalyser(); scope.fftSize = 4096; scope.smoothingTimeConstant = .6;
+    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -8; lim.ratio.value = 12;
+    const ir = ctx.createBuffer(2, ctx.sampleRate * 1.8 | 0, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let y = 0; for (let i = 0; i < d.length; i++) { const t = i / ctx.sampleRate; y += (.5 - .28 * Math.min(1, t)) * ((Math.random() * 2 - 1) - y); d[i] = t < .012 ? 0 : y * Math.exp(-t * 4.2); } }
+    const hall = ctx.createConvolver(); hall.buffer = ir; out.connect(lim); out.connect(hall); hall.connect(wet); wet.connect(lim); lim.connect(ctx.destination);
+    let node;
+    const from = async url => { await ctx.audioWorklet.addModule(url); node = new AudioWorkletNode(ctx, 'voice', { numberOfInputs: 0, outputChannelCount: [2] }); post = m => node.port.postMessage(m); node.port.onmessage = e => hear(e.data); };
+    try { await from('voice.js'); } catch (e) {
+      try { const text = await (await fetch('voice.js')).text(); await from(URL.createObjectURL(new Blob([text], { type: 'text/javascript' }))); } catch (e2) {
+        const p = new V.Player(ctx.sampleRate, hear); node = ctx.createScriptProcessor(2048, 0, 2); post = m => p.message(m);
+        node.onaudioprocess = e => p.process(e.outputBuffer.getChannelData(0), e.outputBuffer.getChannelData(1), 2048);
+      }
+    }
+    node.connect(scope); scope.connect(out); levels();
+    post({ type: 'voice', voice: state.voice }); sendShape(); for (const d of DIALS) sendDial(d[0]);
+  })();
+}
+const levels = () => { if (ctx) { out.gain.value = 3.2 * state.dials.volume ** 2; wet.gain.value = state.room ? .5 : 0; } };
+const sendShape = () => post && post({ type: 'vowel', areas: Float64Array.from(state.shape) });
+const sendDial = k => { if (k === 'volume') levels(); else if (post) post(k === 'length' ? { type: 'length', value: state.dials.length } : { type: 'set', key: k, value: state.dials[k] }); };
+function hear(m) {
+  live = m; if (song && !m.song) { song = null; paintSongs(); }
+}
+async function playSong(k) { try { await boot(); } catch (e) { $('note').textContent = 'This browser would not start audio.'; return; } release(); song = k; post({ type: 'song', song: k, voice: state.voice }); paintSongs(); }
+function silence() { if (post) post({ type: 'stop' }); song = null; sounding = null; paintSongs(); paintKeys(); }
+async function press(m) { if (song) { song = null; paintSongs(); } sounding = m; paintKeys(); try { await boot(); } catch (e) { $('note').textContent = 'This browser would not start audio.'; return; } if (sounding === m) post({ type: 'on', hz: V.midiHz(m) }); }
+function release() { sounding = null; paintKeys(); if (post) post({ type: 'off' }); }
+
+// ---------- controls ----------
+$('songs').innerHTML = Object.entries(V.SONGS).map(([k, s]) => `<button data-k="${k}">${s.title}</button>`).join('') + '<button data-k="">Stop</button>';
+$('songs').onclick = e => { const b = e.target.closest('button'); if (b) b.dataset.k && b.dataset.k !== song ? playSong(b.dataset.k) : silence(); };
+const paintSongs = () => { for (const b of $('songs').children) if (b.dataset.k) b.setAttribute('aria-pressed', b.dataset.k === song); };
+$('voices').innerHTML = Object.entries(V.VOICES).map(([k, v]) => `<button data-k="${k}">${v.label}</button>`).join('');
+const paintVoices = () => { for (const b of $('voices').children) b.setAttribute('aria-pressed', b.dataset.k === state.voice); };
+$('voices').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.voice = b.dataset.k; silence(); if (post) post({ type: 'voice', voice: state.voice }); paintVoices(); buildKeys(); curve = null; };
+$('dials').innerHTML = DIALS.map(([k, n, s, v, a, b]) => `<label for="d-${k}">${n}<small>${s}</small><input type="range" id="d-${k}" min="${a}" max="${b}" step="0.01" value="${v}"></label>`).join('');
+for (const [k] of DIALS) $('d-' + k).oninput = e => { state.dials[k] = +e.target.value; if (k === 'length') { sounding = null; paintKeys(); } sendDial(k); curve = null; };
+$('hold').onchange = e => { state.hold = e.target.checked; if (!state.hold) release(); };
+$('room').onchange = e => { state.room = e.target.checked; levels(); };
+$('cons').innerHTML = ['m', 'n', 'l', 'v', 'z', 'b', 'd', 'g'].map(c => `<button data-c="${c}">${c}</button>`).join('');
+const shut = c => { if (post) post({ type: 'cons', cons: c }); };
+for (const b of $('cons').children) {
+  b.onpointerdown = e => { b.setPointerCapture(e.pointerId); b.setAttribute('aria-pressed', true); shut(b.dataset.c); };
+  b.onpointerup = b.onpointercancel = () => { b.setAttribute('aria-pressed', false); shut(null); };
+  b.onkeydown = e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { b.setAttribute('aria-pressed', true); shut(b.dataset.c); } };
+  b.onkeyup = b.onblur = () => { b.setAttribute('aria-pressed', false); shut(null); };
+}
+
+// Vowel pad: across is the second resonance, down is the first, as phoneticians plot them.
+const spots = Object.keys(WORDS).map(k => { const f = V.formants(V.SHAPES[k], 88200, 2); return { k, x: .09 + .8 * Math.log(2290 / f[1]) / Math.log(2290 / 800), y: .1 + .78 * Math.log(f[0] / 270) / Math.log(730 / 270) }; });
+$('pad').insertAdjacentHTML('beforeend', spots.map(s => `<button data-v="${s.k}" style="left:${s.x * 100}%;top:${s.y * 100}%">${WORDS[s.k]}</button>`).join(''));
+function setDot(x, y) { state.dot = [x, y]; $('dot').style.left = x * 100 + '%'; $('dot').style.top = y * 100 + '%'; $('dot').hidden = false; }
+function setShape(a) { state.shape = Array.from(a); sendShape(); if (!ctx) live = { ...live, shape: state.shape }; curve = null; }
+function choose(k) { const s = spots.find(q => q.k === k); setDot(s.x, s.y); setShape(V.SHAPES[k]); }
+function blend(x, y) {
+  setDot(x, y); let tot = 0; const sum = new Array(M).fill(0);
+  for (const s of spots) { const w = 1 / ((s.x - x) ** 2 + (s.y - y) ** 2 + .0008) ** 2; tot += w; for (let i = 0; i < M; i++) sum[i] += w * Math.sqrt(V.SHAPES[s.k][i]); }
+  setShape(sum.map(v => (v / tot) ** 2));
+}
+{ const pad = $('pad'); let down = false; const at = e => { const r = pad.getBoundingClientRect(); return [Math.min(.98, Math.max(.02, (e.clientX - r.left) / r.width)), Math.min(.98, Math.max(.02, (e.clientY - r.top) / r.height))]; };
+  pad.onpointerdown = e => { const b = e.target.closest('button'); down = true; pad.setPointerCapture(e.pointerId); b ? choose(b.dataset.v) : blend(...at(e)); };
+  pad.onpointermove = e => { if (down && (e.movementX || e.movementY)) blend(...at(e)); }; pad.onpointerup = pad.onpointercancel = () => down = false;
+  pad.onkeydown = e => { const b = e.target.closest('button'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); choose(b.dataset.v); } }; }
+
+// Piano, as many keys as fit around the voice's home note.
+let keys = [], sung = null;
+function buildKeys() {
+  const box = $('keys'), s = V.VOICES[state.voice], W = box.clientWidth, isB = m => [1, 3, 6, 8, 10].includes(m % 12);
+  let lo = s.low, hi = s.high; const whites = () => { let n = 0; for (let m = lo; m <= hi; m++) if (!isB(m)) n++; return n; };
+  while (W / whites() < 36 && hi - lo > 12) { if (hi - s.home > s.home - lo) hi--; else lo++; }
+  if (isB(lo)) lo++; if (isB(hi)) hi--;
+  const w = W / whites(); let x = 0; keys = []; let h = '';
+  for (let m = lo; m <= hi; m++) { const b = isB(m); keys.push(m); h += `<i data-m="${m}" class="${b ? 'b' : ''}" style="left:${b ? x - w * .3 : x}px;width:${b ? w * .6 : w + 2}px;height:${b ? 62 : 100}%">${m % 12 === 0 ? `<span>${noteName(m)}</span>` : ''}</i>`; if (!b) x += w; }
+  box.innerHTML = h; paintKeys();
+}
+const paintKeys = () => { for (const k of $('keys').children) k.classList.toggle('on', +k.dataset.m === (song ? sung : sounding)); };
+{ const box = $('keys'); let down = false; const at = e => { const k = document.elementFromPoint(e.clientX, e.clientY)?.closest('#keys i'); return k ? +k.dataset.m : null; };
+  box.onpointerdown = e => { const m = at(e); if (m == null) return; e.preventDefault(); down = true; box.setPointerCapture(e.pointerId); if (state.hold && m === sounding) { release(); down = false; } else press(m); };
+  box.onpointermove = e => { if (!down) return; const m = at(e); if (m != null && m !== sounding) press(m); };
+  box.onpointerup = box.onpointercancel = () => { if (down && !state.hold) release(); down = false; }; }
+const PC = 'awsedftgyhujkolp;';
+addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input')) return; const i = PC.indexOf(e.key.toLowerCase()), base = Math.ceil(V.VOICES[state.voice].low / 12) * 12; if (e.key === 'Escape') silence(); else if (i >= 0 && base + i <= V.VOICES[state.voice].high) press(base + i); });
+addEventListener('keyup', e => { const i = PC.indexOf(e.key.toLowerCase()), base = Math.ceil(V.VOICES[state.voice].low / 12) * 12; if (i >= 0 && !state.hold && sounding === base + i) release(); });
+
+// ---------- drawing ----------
+const fit = (c) => { const r = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight; if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); } const g = c.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); return [g, w, h]; };
+const probe = document.createElement('i'); probe.hidden = true; document.body.append(probe);
+let ink = {}; const inks = () => { for (const k of ['bg', 'ink', 'skin', 'flesh', 'tongue', 'air', 'white', 'panel']) { probe.style.color = `var(--${k})`; ink[k] = getComputedStyle(probe).color; } };
+inks(); setInterval(inks, 700);
+
+// The fixed wall: back of the throat, round the soft palate, along the roof of the mouth to the lips.
+const SCALE = 6, WALL = Array.from({ length: M + 1 }, (_, i) => { const d = i / M * 110.56; if (d < 42) return [34, 98 - d, 1, 0]; if (d < 76.56) { const a = (d - 42) / 22; return [56 - 22 * Math.cos(a), 56 - 22 * Math.sin(a), Math.cos(a), Math.sin(a)]; } const u = d - 76.56; return [56 + u, 34 + 3 * (u / 34) ** 2, 0, 1]; });
+const inner = (i, sh) => { const A = (sh[Math.max(0, i - 1)] + sh[Math.min(M - 1, i)]) / 2, d = Math.sqrt(4 * Math.max(0, A) / Math.PI) * SCALE, w = WALL[i]; return [w[0] + w[2] * d, w[1] + w[3] * d]; };
+const GLOW = [127, 230, 255]; let view = { k: 1, x: 0, y: 0 }, phase = 0;
+function drawHead() {
+  const [g, w, h] = fit($('head')), k = Math.min(w / 122, h / 108); view = { k, x: (w - 116 * k) / 2 + 4 * k, y: h - 110 * k };
+  const sh = live.shape, T = (x, y) => [view.x + x * k, view.y + y * k], to = (x, y) => g.lineTo(...T(x, y)), q = (a, b, x, y) => g.quadraticCurveTo(...T(a, b), ...T(x, y)), at = (x, y) => g.moveTo(...T(x, y));
+  const AIR = (ink.air.match(/[\d.]+/g) || [59, 7, 22]).slice(0, 3).map(v => ink.air.startsWith('color(') ? v * 255 : +v);
+  const lip = inner(M, sh), dy = Math.min(16, lip[1] - 37);
+  // head outline, with the jaw riding on the lower lip
+  g.beginPath(); at(12, 112); q(17, 88, 8, 72); q(-6, 48, -3, 18); q(0, -22, 46, -24); q(86, -24, 91, 4); q(92, 9, 91, 13); q(98, 20, 106, 26.5); q(106, 31, 97, 32); q(95, 33, 96, 34); q(101, 35, 98, 37.5); to(90, 37); to(90, 37 + dy);
+  q(100, 37 + dy, 98, 42 + dy); q(93, 45 + dy, 96, 50 + dy); q(98, 60 + dy, 86, 64 + dy); q(70, 68 + dy * .7, 61, 76); q(56, 88, 60, 112); g.closePath(); g.fillStyle = ink.skin; g.fill();
+  // cut face
+  g.save(); g.clip(); g.beginPath(); at(24, 112); g.bezierCurveTo(...T(27, 82), ...T(20, 66), ...T(20, 44)); g.bezierCurveTo(...T(20, 12), ...T(40, 6), ...T(60, 7)); g.bezierCurveTo(...T(80, 8), ...T(90, 18), ...T(101, 27)); to(96, 38); to(110, 44 + dy); to(91, 56 + dy); q(70, 62 + dy * .7, 54, 74); q(49, 88, 52, 112); g.closePath(); g.fillStyle = ink.flesh; g.fill(); g.restore();
+  // tongue
+  const I = Array.from({ length: M + 1 }, (_, i) => inner(i, sh));
+  g.beginPath(); at(...I[13]); for (let i = 14; i < 41; i++) to(...I[i]); q(I[40][0] + 2, I[40][1] + 6, 80, 53 + dy * .8); q(62, 60 + dy * .5, 50, 72); g.closePath(); g.fillStyle = ink.tongue; g.fill();
+  // nose passage
+  g.beginPath(); at(34, 54); g.bezierCurveTo(...T(28, 34), ...T(34, 15), ...T(56, 15)); g.bezierCurveTo(...T(78, 15), ...T(90, 22), ...T(100, 31.5)); to(92, 31); q(80, 26, 58, 26); q(44, 27, 38, 42); to(36.4, 53); g.closePath(); g.fillStyle = ink.air; g.fill();
+  if (live.velum > .03 && live.voiced) { g.globalAlpha = Math.min(.6, live.velum * .7); g.fillStyle = '#7fe6ff'; g.fill(); g.globalAlpha = 1; }
+  // airway, lit by the sound pressure along it
+  g.beginPath(); at(34, 112); for (const p of WALL) to(p[0], p[1]); for (let i = M; i >= 0; i--) to(...I[i]); to(I[0][0], 98); to(44, 103); to(44, 112); g.closePath(); g.fillStyle = ink.air; g.fill();
+  if (live.press && live.voiced) for (let i = 0; i < M; i++) {
+    const p = live.press[Math.min(live.press.length - 1, i / M * live.press.length | 0)], a = WALL[i], b = WALL[i + 1]; u = Math.min(.95, p / 9000), mix = AIR.map((c, q) => Math.round(c + (GLOW[q] - c) * u)); g.fillStyle = g.strokeStyle = `rgb(${mix})`; g.lineWidth = 1;
+    g.beginPath(); at(a[0], a[1]); to(b[0], b[1]); to(...I[i + 1]); to(...I[i]); g.closePath(); g.fill(); g.stroke();
+  } g.globalAlpha = 1;
+  // soft palate flap, teeth, folds
+  g.lineCap = 'round'; g.lineWidth = 3.2 * k; g.strokeStyle = ink.tongue; g.beginPath(); at(42, 36.5); const v = Math.min(1, live.velum * 1.2); q(37 + v * 2, 42, 35 + v * 5, 52.5 - v); g.stroke();
+  g.fillStyle = ink.white; g.beginPath(); { const a = Math.min(4.2, 1 + dy * .45); at(85.6, 35.4); to(89.4, 36.2); q(90, 36.4 + a, 88.2, 36.6 + a); q(86.4, 36.4 + a, 85.6, 35.4); } g.fill(); g.beginPath(); { const a = Math.min(3.2, dy * .3); at(85.8, 37.6 + dy); q(86.4, 37 + dy - a, 88, 36.8 + dy - a); q(89.8, 37 + dy - a, 89.6, 37.6 + dy); } g.fill();
+  const gape = live.voiced && live.wave ? live.wave[phase * 48 | 0] / (live.rest * 5) : .25; g.fillStyle = ink.white;
+  for (const s of [-1, 1]) { g.beginPath(); at(39 + s * 6, 96.5); to(39 + s * (.4 + Math.min(1, gape) * 2.4), 98.5); to(39 + s * 6, 103); g.closePath(); g.fill(); }
+  // sound leaving the lips
+  if (live.voiced && !calm) { g.strokeStyle = ink.ink; g.lineWidth = 2; for (let r = 0; r < 3; r++) { const u = (phase + r) / 3; g.globalAlpha = .7 * (1 - u); g.beginPath(); g.arc(...T(92, 37 + dy / 2), (12 + 16 * u) * k, -.42, .42); g.stroke(); } g.globalAlpha = 1; }
+  // labels
+  const px = Math.max(13, Math.min(16, k * 3.3)); g.font = `600 ${px}px Figtree, system-ui, sans-serif`; g.textBaseline = 'middle';
+  const say = (t, x, y, c, al = 'center') => { g.fillStyle = c; g.textAlign = al; g.fillText(t, ...T(x, y)); };
+  say('Nose', 64, 21, '#ffe9e2'); say('Tongue', 66, 53 + dy * .55, '#3b0716'); say('Folds', 47.5, 99, '#ffe9e2', 'left'); say('Lungs ↑', 39 + 8, 107, '#ffe9e2', 'left');
+  const word = song && live.label ? (SAID[live.label] || live.label) : ''; if (word) { g.font = `400 ${Math.max(30, k * 9)}px "Abril Fatface", Georgia, serif`; say(word, 103, 62, ink.ink); }
+}
+{ const c = $('head'); let down = false; const pull = e => { const r = c.getBoundingClientRect(), x = (e.clientX - r.left - view.x) / view.k, y = (e.clientY - r.top - view.y) / view.k; let best = 1e9, bi = 0, bd = 0;
+    for (let i = 3; i < M; i++) { const w = WALL[i], dx = x - w[0], dz = y - w[1], d = dx * w[2] + dz * w[3], off = Math.abs(dx * w[3] - dz * w[2]); if (d > -6 && off < best) { best = off; bi = i; bd = d; } }
+    if (best > 4) return; const goal = Math.max(.25, Math.min(3.2, bd / SCALE)), s = state.shape.slice();
+    for (let i = 0; i < M; i++) { const u = Math.exp(-(((i - bi) / 3.2) ** 2)), d = Math.sqrt(4 * s[i] / Math.PI); s[i] = Math.PI / 4 * (d + (goal - d) * u) ** 2; }
+    $('dot').hidden = true; state.dot = null; setShape(s); };
+  c.onpointerdown = e => { down = true; c.setPointerCapture(e.pointerId); pull(e); }; c.onpointermove = e => { if (down) pull(e); }; c.onpointerup = c.onpointercancel = () => down = false;
+  c.onkeydown = e => { const i = spots.findIndex(s => state.dot && s.x === state.dot[0] && s.y === state.dot[1]); if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); choose(spots[(i + (e.key === 'ArrowRight' ? 1 : spots.length - 1)) % spots.length].k); } }; }
+function drawFolds() {
+  const [g, w] = fit($('folds')), c = w / 2; g.fillStyle = ink.flesh; g.beginPath(); g.arc(c, c, c - 1, 0, 7); g.fill(); g.save(); g.clip();
+  const o = live.voiced && live.wave ? Math.min(1, live.wave[phase * 48 | 0] / (live.rest * 5.5)) * c * .42 : c * .2, tip = live.voiced ? 0 : c * .12;
+  g.fillStyle = ink.white; g.beginPath(); g.ellipse(c, c, c * .62, c * .86, 0, 0, 7); g.fill();
+  g.fillStyle = ink.air; g.beginPath(); g.moveTo(c, c * .24); g.quadraticCurveTo(c - o * 2 - 1, c, c - tip, c * 1.76); g.lineTo(c + tip, c * 1.76); g.quadraticCurveTo(c + o * 2 + 1, c, c, c * .24); g.fill(); g.restore();
+}
+let curve = null, fs2 = []; for (let f = 80; f <= 5000; f += 20) fs2.push(f); const bins = new Float32Array(2048);
+function drawSpec() {
+  const [g, w, h] = fit($('spec')), base = h - 24, X = f => f / 5000 * w;
+  const sh = song || sounding != null ? live.shape : state.shape; const s = V.VOICES[live.type && song ? live.type : state.voice], len = s.length * state.dials.length;
+  if (!curve || song || sounding != null) { const n = Math.round(len * 88200 / V.C), H = V.response(V.resample(sh, n, new Array(n)), V.NOSE, live.velum || 0, 88200, fs2); curve = Array.from(H, v => 20 * Math.log10(v + 1e-9)); }
+  const Y = d => base - Math.max(0, Math.min(1, (d + 22) / 62)) * (base - 34);
+  if (scope && live.voiced) { scope.getFloatFrequencyData(bins); let top = -200; const n = Math.floor(5000 / (ctx.sampleRate / 4096)); for (let i = 2; i < n; i++) top = Math.max(top, bins[i]); g.fillStyle = ink.skin; const bw = w / n;
+    for (let i = 2; i < n; i++) { const y = Math.max(0, (bins[i] - top + 70) / 70) * (base - 40); g.fillRect(i * bw, base - y, Math.max(1, bw), y); } }
+  g.strokeStyle = ink.ink; g.lineWidth = 3; g.lineJoin = 'round'; g.beginPath(); fs2.forEach((f, i) => i ? g.lineTo(X(f), Y(curve[i])) : g.moveTo(X(f), Y(curve[i]))); g.stroke();
+  g.fillStyle = ink.ink; g.font = '600 13px Figtree, system-ui, sans-serif'; g.textBaseline = 'alphabetic'; g.fillRect(0, base, w, 1.5); g.textAlign = 'center'; for (let f = 1000; f < 5000; f += 1000) g.fillText(f / 1000 + ' kHz', X(f), h - 6);
+  let n = 0, last = -99; for (let i = 1; i < fs2.length - 1 && n < 3; i++) if (curve[i] > curve[i - 1] && curve[i] >= curve[i + 1]) { n++; const x = Math.max(30, X(fs2[i])); if (x - last > 58) { g.fillText(fs2[i] + ' Hz', x, Y(curve[i]) - 9); last = x; } }
+}
+let before = 0, tick = 0;
+function frame(t) {
+  const dt = Math.min(.1, (t - before) / 1000); before = t; if (!calm) phase = (phase + dt * .9) % 1;
+  drawHead(); drawFolds(); if (tick++ % 3 === 0) { drawSpec();
+    if (live.voiced && live.hz > 0) { const m = Math.round(69 + 12 * Math.log2(live.aim / 440)); if (song && m !== sung) { sung = m; paintKeys(); } $('hz').textContent = noteName(m) + ', ' + Math.round(live.hz) + ' Hz'; $('air').textContent = 'Lung pressure ' + live.ps.toFixed(0) + ' cm of water'; }
+    else { if (sung != null) { sung = null; paintKeys(); } $('hz').textContent = 'Silent'; $('air').textContent = 'Vocal folds from above, in slow motion'; } }
+  requestAnimationFrame(frame);
+}
+const keyRO = new ResizeObserver(() => buildKeys()); keyRO.observe($('keys'));
+
+// Settings survive a new version of the page.
+function start(d) {
+  if (d && d.dials) { Object.assign(state, d); for (const [k] of DIALS) $('d-' + k).value = state.dials[k]; $('hold').checked = state.hold; $('room').checked = state.room; live = { ...live, shape: state.shape }; if (state.dot) setDot(...state.dot); else $('dot').hidden = true; } else choose('a');
+  paintVoices(); buildKeys(); paintSongs(); requestAnimationFrame(frame);
+}
+window.claude?.hot?.snapshot(() => state);
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
