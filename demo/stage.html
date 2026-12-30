@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Film stage</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Figtree:wght@400;600;700&display=swap">
+<style>
+:root{--bg:#2b0711;--ink:#ffdcd2;--glow:#7fe6ff;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;width:1920px;height:1080px;overflow:clip;background:var(--bg);color:var(--ink);font:400 34px/1.35 Figtree,sans-serif}
+.view{position:absolute;overflow:clip}
+iframe{position:absolute;left:0;top:0;width:1280px;height:2400px;border:0;transform-origin:0 0}
+#over{position:absolute;inset:0;pointer-events:none}
+#band{position:absolute;left:0;right:0;bottom:0;height:250px;background:linear-gradient(transparent,var(--bg) 26%)}
+#cap{position:absolute;left:60px;right:60px;bottom:48px;height:130px;display:flex;align-items:center;justify-content:center;font:400 84px/1.1 "Abril Fatface",serif;white-space:pre}
+#cap span span{opacity:.42}#cap .done{opacity:1!important}#cap .now{opacity:1!important;background:var(--glow);color:#3b0716;border-radius:.16em;box-shadow:0 0 0 .08em var(--glow)}
+#tip{position:absolute;left:0;right:0;bottom:84px;text-align:center;font:600 44px/1.2 Figtree}
+#title,#end{position:absolute;opacity:0}
+#title{left:110px;top:270px;width:640px}#title b,#end b{font:400 132px/.98 "Abril Fatface",serif;display:block}#title p{margin:30px 0 0;font-size:40px;text-wrap:balance}
+#end{inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}#end b{font-size:170px}#end p{margin:34px 0 0;font-size:42px}#end i{font:600 58px/1.2 Figtree;color:var(--glow);margin-top:56px}
+.who{position:absolute;text-align:center;font:600 36px Figtree}
+#ring{position:absolute;width:90px;height:90px;margin:-45px;border-radius:50%;border:6px solid var(--glow);opacity:0}
+#cur{position:absolute;left:0;top:0;width:52px;height:64px;opacity:0;filter:drop-shadow(0 3px 5px #0009)}
+</style>
+</head>
+<body>
+<div id="views"></div>
+<div id="over"><div id="band"></div><div id="cap"></div><div id="tip"></div>
+<div id="title"><b>Singing throat</b><p>The narrator is the app.</p></div>
+<div id="end"><b>Singing throat</b><p>Every sound in this video came from the model.</p><i>toontalk.github.io/singing-throat</i></div>
+<div id="ring"></div><svg id="cur" viewBox="0 0 26 32"><path d="M2 2v23l6-5.4 4 9.4 4.4-1.9-4-9.2 8.2-.4z" fill="#fff" stroke="#2b0711" stroke-width="2" stroke-linejoin="round"/></svg></div>
+<script src="shots.js"></script>
+<script>
+const FPS = 30, W = 1920, H = 1080, $ = i => document.getElementById(i), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), ease = u => u < .5 ? 4 * u ** 3 : 1 - 4 * (1 - u) ** 3;
+class App {
+  constructor(i, box) { this.box = box; this.cam = { x: 0, y: 0, s: 1 }; this.tween = null; const v = this.view = document.createElement('div'); v.className = 'view'; Object.assign(v.style, { left: box.x + 'px', top: box.y + 'px', width: box.w + 'px', height: box.h + 'px' }); this.f = document.createElement('iframe'); this.f.name = 'app' + i; v.append(this.f); $('views').append(v); }
+  load() { return new Promise(r => { this.f.onload = r; this.f.src = '/index.html'; }); }
+  get w() { return this.f.contentWindow; }
+  $(q) { return this.w.document.querySelector(q); }
+  rect(q) { if (typeof q !== 'string') return q; const all = q.split(' + ').map(s => this.$(s).getBoundingClientRect()), x = Math.min(...all.map(r => r.left)), y = Math.min(...all.map(r => r.top)); return { x, y, w: Math.max(...all.map(r => r.right)) - x, h: Math.max(...all.map(r => r.bottom)) - y }; }
+  aim(q, o = {}) { const r = this.rect(q), a = { x: 0, y: 0, w: this.box.w, h: this.box.h, pad: 30, zoom: 1, ...o }, s = Math.min((a.w - 2 * a.pad) / r.w, (a.h - 2 * a.pad) / r.h) * a.zoom; return { s, x: a.x + a.w / 2 - (r.x + r.w / 2) * s, y: a.y + a.h / 2 - (r.y + r.h / 2) * s }; }
+  look(q, o = {}) { const to = this.aim(q, o); if (o.over) this.tween = { from: { ...this.cam }, to, n: 0, of: Math.round(o.over * FPS), e: o.e || ease }; else { this.cam = to; this.tween = null; } }
+  tick() { const t = this.tween; if (t) { const u = t.e(Math.min(1, ++t.n / t.of)); for (const k of ['x', 'y', 's']) this.cam[k] = t.from[k] + (t.to[k] - t.from[k]) * u; if (t.n >= t.of) this.tween = null; } this.f.style.transform = `translate(${this.cam.x}px,${this.cam.y}px) scale(${this.cam.s})`; }
+  at(q, u = .5, v = .5) { const r = this.rect(q); return [this.box.x + this.cam.x + (r.x + r.w * u) * this.cam.s, this.box.y + this.cam.y + (r.y + r.h * v) * this.cam.s]; }
+}
+// What a shot can do. Everything that takes time is a generator, one step a frame.
+class Shot {
+  constructor() { this.apps = []; this.cur = { x: W * .62, y: H + 60, on: false, down: false }; this.send = []; this.caps = false; this.capO = 0; this.tipO = 0; this.tipText = ''; this.fades = []; this.ring = 9; }
+  *wait(s) { for (let i = 0; i < Math.round(s * FPS); i++) yield; }
+  *all(...g) { let live = g; while (live.length) { live = live.filter(x => !x.next().done); if (live.length) yield; } }
+  *fade(id, to, s = .5) { const e = typeof id === 'string' ? $(id) : id, from = +getComputedStyle(e).opacity; for (let i = 1, n = Math.round(s * FPS); i <= n; i++) { e.style.opacity = from + (to - from) * i / n; yield; } }
+  *move(to, s = .7, bow = 0) { const c = this.cur, a = [c.x, c.y]; c.on = true; for (let i = 1, n = Math.round(s * FPS); i <= n; i++) { const b = typeof to === 'function' ? to() : to, u = ease(i / n); c.x = a[0] + (b[0] - a[0]) * u; c.y = a[1] + (b[1] - a[1]) * u - bow * Math.sin(Math.PI * u); this.send.push(['mouseMoved', c.x, c.y, c.down]); yield; } }
+  *down() { this.cur.down = true; this.ring = 0; this.send.push(['mousePressed', this.cur.x, this.cur.y, true]); yield; }
+  *up() { this.cur.down = false; this.send.push(['mouseReleased', this.cur.x, this.cur.y, false]); yield; }
+  *click() { yield* this.down(); yield; yield; yield* this.up(); }
+  // Press Sing in every app and stay until the last syllable is over.
+  *sing(tail = .25) { for (const a of this.apps) a.$('#sing').click(); this.caps = true; let begun = false; for (let i = 0; i < 40 * FPS; i++) { yield; const on = !!this.apps[0].$('#roll .now'); begun = begun || on; if (begun && !on) break; } this.caps = false; yield* this.wait(tail); }
+  tip(t) { if (t) this.tipText = t; this.tipOn = !!t; }
+}
+let shot, gen, frames = 0;
+async function prepare(key) {
+  const p = SHOTS[key]; shot = new Shot(); const boxes = p.boxes || [{ x: 0, y: 0, w: W, h: H }];
+  shot.apps = boxes.map((b, i) => new App(i, b)); await document.fonts.load('40px "Abril Fatface"'); await document.fonts.load('600 40px Figtree');
+  for (const [i, a] of shot.apps.entries()) {
+    localStorage.setItem('singing-throat-words', JSON.stringify(p.words[i])); await a.load();
+    await new Promise(r => { const t = setInterval(() => { if (!/^Loading/.test(a.$('#told').textContent)) { clearInterval(t); r(); } }, 20); }); await a.w.document.fonts.ready;
+    const css = a.w.document.createElement('style'); css.textContent = 'textarea{caret-animation:manual}' + (p.css || ''); a.w.document.head.append(css);
+    if (p.voices && p.voices[i] !== 'tenor') a.$(`#voices [data-k=${p.voices[i]}]`).click();
+    const want = p.words[i].count, got = a.w.document.querySelectorAll('#roll button').length; if (want && want !== got) throw Error(`${key}: ${got} syllables for ${want} notes`);
+    a.w.film.step(FPS); a.w.film.sound = []; a.w.film.t = 0;
+  }
+  shot.apps.forEach(a => a.w.film.step(FPS)); shot.apps.forEach(a => { a.w.film.sound = []; });
+  gen = p.run(shot, shot.apps[0]); return true;
+}
+function step() {
+  shot.send = []; const done = gen.next().done, c = shot.cur;
+  for (const a of shot.apps) { a.w.film.step(FPS); a.tick(); }
+  if (shot.caps) { const h = shot.apps[0].$('#line').innerHTML; if ($('cap').innerHTML !== h) { $('cap').innerHTML = h; const e = $('cap'); e.style.fontSize = ''; const w = e.firstElementChild?.getBoundingClientRect().width || 0; if (w > 1780) e.style.fontSize = 84 * 1780 / w + 'px'; } }
+  shot.capO = clamp(shot.capO + (shot.caps ? (shot.tipO > 0 ? 0 : .2) : -.12), 0, 1); $('cap').style.opacity = shot.capO;
+  shot.tipO = clamp(shot.tipO + (shot.tipOn && !shot.caps ? .12 : -.2), 0, 1); $('tip').style.opacity = shot.tipO; $('tip').textContent = shot.tipText;
+  $('cur').style.opacity = c.on ? 1 : 0; $('cur').style.transform = `translate(${c.x - 4}px,${c.y - 4}px) scale(${c.down ? .88 : 1})`;
+  const r = shot.ring++ / 12; $('ring').style.opacity = r < 1 ? 1 - r : 0; $('ring').style.transform = `translate(${c.x}px,${c.y}px) scale(${.3 + r})`;
+  frames++; return { done, send: shot.send, keys: shot.keys?.splice(0) || [] };
+}
+async function saveSound(key) { for (const [i, a] of shot.apps.entries()) { const all = new Float32Array(await new Blob(a.w.film.sound).arrayBuffer()); await fetch(`/save/${key}.${i}.f32`, { method: 'POST', body: all }); } return frames; }
+</script>
+</body>
+</html>

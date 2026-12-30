@@ -1,0 +1,48 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Joiner</title><script src="shots.js"></script>
+<script>
+const RATE = 48000, FPS = 30;
+const send = (name, body) => fetch('/save/' + name, { method: 'POST', body });
+async function pack(name, list) { const head = list.map(c => ({ n: c.data.byteLength, key: c.key, t: c.t })); await send(name + '.bin', new Blob(list.map(c => c.data))); await send(name + '.list.json', JSON.stringify(head)); }
+const keepChunk = list => (c, meta) => { const data = new Uint8Array(c.byteLength); c.copyTo(data); list.push({ data, key: c.type === 'key', t: c.timestamp }); if (meta?.decoderConfig?.description) { const d = meta.decoderConfig; list.info = { description: [...new Uint8Array(d.description instanceof ArrayBuffer ? d.description : d.description.buffer.slice(d.description.byteOffset, d.description.byteOffset + d.description.byteLength))], color: d.colorSpace && (d.colorSpace.toJSON ? d.colorSpace.toJSON() : d.colorSpace) }; } };
+function ride(tracks) {
+  const B = 4800, N = Math.ceil(tracks[0].length / B), e = new Float64Array(N); for (const x of tracks) for (let i = 0; i < x.length; i++) e[i / B | 0] += x[i] * x[i] / B;
+  const g = Array.from(e, (_, i) => { let s = 0, w = 0; for (let k = Math.max(0, i - 9); k <= Math.min(N - 1, i + 9); k++) if (e[k] > 1e-5) { const q = 1 + Math.cos((k - i) / 10 * Math.PI); s += e[k] * q; w += q; } return w ? Math.max(.4, Math.min(1.7, (.06 / Math.sqrt(s / w)) ** .7)) : 1; });
+  return k => { const u = Math.max(0, k / B - .5), a = Math.min(N - 1, u | 0), b = Math.min(N - 1, a + 1); return g[a] + (g[b] - g[a]) * (u - a); };
+}
+// The same chain as the app: level, room echo, limiter.
+async function mix(counts) {
+  const total = Object.values(counts).reduce((a, b) => a + b, 0) / FPS, ctx = new OfflineAudioContext(2, Math.round(total * RATE), RATE), lim = ctx.createDynamicsCompressor(), wet = ctx.createGain(), hall = ctx.createConvolver(), ir = ctx.createBuffer(2, RATE * 1.8 | 0, RATE);
+  lim.threshold.value = -8; lim.ratio.value = 12; wet.gain.value = .5; let seed = 12345; const rnd = () => (seed = seed * 48271 % 2147483647) / 2147483647;
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let y = 0; for (let i = 0; i < d.length; i++) { const t = i / RATE; y += (.5 - .28 * Math.min(1, t)) * ((rnd() * 2 - 1) - y); d[i] = t < .012 ? 0 : y * Math.exp(-t * 4.2); } }
+  hall.buffer = ir; hall.connect(wet); wet.connect(lim); lim.connect(ctx.destination); let at = 0; const starts = {};
+  for (const key of ORDER) {
+    const p = SHOTS[key], n = p.words.length; starts[key] = at;
+    // A steady hand on the level: quiet and loud stretches are brought most of the way together.
+    const tracks = await Promise.all(p.words.map(async (_, i) => new Float32Array(await (await fetch(`out/${key}.${i}.f32`)).arrayBuffer()))), curve = ride(tracks);
+    for (let i = 0; i < n; i++) { const x = tracks[i].map((v, k) => v * curve(k)), b = ctx.createBuffer(1, x.length, RATE); b.copyToChannel(x, 0); const s = ctx.createBufferSource(), g = ctx.createGain(), pan = ctx.createStereoPanner(); s.buffer = b; g.gain.value = 3.2 * .49 * Math.SQRT2 * (n > 1 ? 1.2 : 1); pan.pan.value = p.pans ? p.pans[i] : 0; s.connect(g); g.connect(pan); pan.connect(lim); pan.connect(hall); s.start(at); }
+    at += counts[key] / FPS;
+  }
+  const buf = await ctx.startRendering(); let peak = 0; for (let c = 0; c < 2; c++) for (const v of buf.getChannelData(c)) peak = Math.max(peak, Math.abs(v));
+  const k = 1.13 / peak, soft = x => Math.abs(x) < .7 ? x : Math.sign(x) * (.7 + .19 * Math.tanh((Math.abs(x) - .7) / .19));   // only the few tallest peaks are rounded off
+  for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = soft(d[i] * k); }
+  return { buf, starts, total, peak };
+}
+async function sound(counts) {
+  const { buf, starts, total, peak } = await mix(counts), L = buf.getChannelData(0), R = buf.getChannelData(1); await send('mix.f32', new Blob([L, R]));
+  const list = [], enc = new AudioEncoder({ output: keepChunk(list), error: e => { throw e; } }); enc.configure({ codec: 'mp4a.40.2', sampleRate: RATE, numberOfChannels: 2, bitrate: 192000 });
+  for (let i = 0; i < L.length; i += 4800) { const n = Math.min(4800, L.length - i), d = new Float32Array(2 * n); d.set(L.subarray(i, i + n), 0); d.set(R.subarray(i, i + n), n); enc.encode(new AudioData({ format: 'f32-planar', sampleRate: RATE, numberOfFrames: n, numberOfChannels: 2, timestamp: i / RATE * 1e6, data: d })); }
+  await enc.flush(); await pack('audio', list); return { starts, total, peak, chunks: list.length, first: list[0].t, info: list.info };
+}
+async function picture(files) {
+  const list = [], enc = new VideoEncoder({ output: keepChunk(list), error: e => { throw e; } }), config = { codec: 'avc1.640028', width: 1920, height: 1080, framerate: FPS, bitrate: 2.6e6, bitrateMode: 'variable', latencyMode: 'quality', hardwareAcceleration: 'prefer-hardware', avc: { format: 'avc' } };
+  enc.configure(config); const crew = Array.from({ length: 5 }, () => new Worker('yuv.js')), waiting = new Map(), ahead = []; let next = 0;
+  for (const w of crew) { w.onmessage = e => { waiting.get(e.data.id)(e.data); waiting.delete(e.data.id); }; w.onerror = e => { throw Error(e.message); }; }
+  const get = i => new Promise(r => { waiting.set(i, r); crew[i % crew.length].postMessage({ id: i, url: new URL(files[i], location).href }); });
+  for (let i = 0; i < files.length; i++) {
+    while (ahead.length < 12 && next < files.length) ahead.push(get(next++)); const p = await ahead.shift();
+    const f = new VideoFrame(p.data, { format: 'I420', codedWidth: p.w, codedHeight: p.h, timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS), colorSpace: { primaries: 'bt709', transfer: 'bt709', matrix: 'bt709', fullRange: false } }); enc.encode(f, { keyFrame: i % 60 === 0 }); f.close();
+    while (enc.encodeQueueSize > 8) await new Promise(r => setTimeout(r, 2));
+  }
+  await enc.flush(); await pack('video', list); return { frames: list.length, info: list.info, ordered: list.every((c, i) => !i || c.t > list[i - 1].t) };
+}
+</script>
